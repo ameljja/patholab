@@ -77,22 +77,31 @@ def gunzip(src: Path, dst: Path) -> None:
 
 
 def download(url: str, dst: Path) -> None:
-    """Download url to dst with a simple progress indicator."""
+    """Download url to dst with a simple progress indicator.
+
+    In an interactive terminal the progress line is redrawn in place; otherwise
+    (logs, pipes) a line is printed only every 10% to keep the output short.
+    """
     tmp = dst.with_suffix(dst.suffix + ".part")
+    interactive = sys.stdout.isatty()
+    last_decile = -1
     with urllib.request.urlopen(url) as resp, tmp.open("wb") as out:
         total = int(resp.headers.get("Content-Length") or 0)
         done = 0
         while chunk := resp.read(CHUNK_SIZE):
             out.write(chunk)
             done += len(chunk)
-            if total:
-                pct = 100 * done / total
-                print(
-                    f"\r  {dst.name}: {done / 1e6:,.0f}/{total / 1e6:,.0f} MB ({pct:.0f}%)",
-                    end="",
-                    flush=True,
-                )
-    print()
+            if not total:
+                continue
+            pct = 100 * done / total
+            line = f"  {dst.name}: {done / 1e6:,.0f}/{total / 1e6:,.0f} MB ({pct:.0f}%)"
+            if interactive:
+                print(f"\r{line}", end="", flush=True)
+            elif int(pct // 10) > last_decile:
+                last_decile = int(pct // 10)
+                print(line, flush=True)
+    if interactive:
+        print()
     tmp.replace(dst)
 
 

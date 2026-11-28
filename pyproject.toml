@@ -4,10 +4,15 @@ version = "0.1.0"
 description = "Educational digital pathology project: PCam patch classification to CAMELYON16 WSI heatmaps."
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = []
+dependencies = [
+    "h5py>=3.16.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.4.6",
+]
 
 [dependency-groups]
 dev = [
+    "jupyterlab>=4.6.6",
     "pytest>=8",
     "ruff>=0.6",
 ]

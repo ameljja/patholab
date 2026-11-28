@@ -43,3 +43,50 @@ metastatic regions.
 CAMELYON16 slides (about 10× magnification). Label 1 = the central 32×32 px square
 contains at least some tumour tissue. It turns the hard "whole slide" problem into
 simple image classification.
+
+## Stage 1
+
+**H&E (haematoxylin and eosin)** — the basic stain in pathology. Tissue on its own
+is almost transparent; two dyes with opposite chemical properties make it possible
+to tell nuclei apart from the rest of the cell.
+Rule of thumb: **purple = nuclei, pink = everything in between**.
+
+**Haematoxylin** — a basic dye (in practice used with an aluminium mordant) that
+binds to acidic (*basophilic*) structures, above all DNA in the nucleus and RNA in
+ribosomes. It stains them dark blue to purple.
+
+**Eosin** — an acidic dye that binds to basic (*eosinophilic*) structures: cytoplasmic
+proteins, collagen, red blood cells. It stains them pink to red; red blood cells are
+bright red-orange.
+
+**Cell nucleus / chromatin** — the nucleus contains DNA packed into chromatin.
+Dense chromatin gives a dark, uniform nucleus (e.g. a lymphocyte); loose,
+"vesicular" chromatin gives a paler, granular nucleus, often with a visible
+**nucleolus** (where ribosomes are made, typical of actively growing cells such as
+cancer cells).
+
+**Cytoplasm** — the inside of the cell outside the nucleus. Pink in H&E. The ratio
+of nuclear to cytoplasmic size (*N:C*) is an important feature: a lymphocyte is
+almost all nucleus, while a cancer cell has a large nucleus but also more cytoplasm.
+
+**Lymphocyte** — a small (~7 µm) round immune cell, the main "resident" of a lymph
+node. In H&E: a dark, round nucleus with a thin rim of cytoplasm. At PCam
+magnification it looks like a small dark dot (~7 px).
+
+**Cancer cell (breast cancer in a lymph node)** — larger than a lymphocyte, with a
+large, irregular nucleus (*pleomorphism*), paler chromatin and a nucleolus, and
+more pink cytoplasm. It grows in compact nests and sheets, sometimes forming
+structures that resemble glandular ducts.
+
+**Adipose tissue** — surrounds the node. Fat dissolves during slide preparation, so
+fat cells look like empty white "bubbles" with thin pink septa.
+
+**Mitosis (mitotic figure)** — a cell in the middle of dividing; the chromosomes are
+visible as a dark, compact band or star. Many mitoses are a feature of a
+fast-growing tumour.
+
+**Stain variability** — the same tissue type looks different depending on the lab,
+the dye batch, the section thickness and the scanner (from blue-purple to
+pink-brown). This is a trap for a model: it may learn the hospital's colour instead
+of the morphology. Remedies: colour augmentation (Stage 2) and stain normalisation
+(Stage 4).

@@ -13,7 +13,7 @@ of the probability of breast-cancer metastasis in a sentinel lymph node.
 Work proceeds in stages described in [PLAN.md](PLAN.md).
 
 - [x] Stage 0 — project skeleton, PCam download script
-- [ ] Stage 1 — PCam exploration
+- [x] Stage 1 — PCam exploration ([notebook](notebooks/01_pcam_eda.ipynb))
 - [ ] Stage 2 — CNN baseline
 - [ ] Stage 3 — pathology foundation model + linear probe
 - [ ] Stage 4 — first whole-slide image
