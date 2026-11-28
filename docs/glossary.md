@@ -119,3 +119,38 @@ protein. In breast cancer sentinel nodes, for example, staining for cytokeratins
 used (proteins of epithelial cells, which are normally absent from a lymph node).
 It helps find single cancer cells missed in H&E; in CAMELYON16 it was used to verify
 the annotations.
+
+## Stage 3
+
+**Foundation model in pathology** — a large network (usually a Vision Transformer)
+trained on tens of millions of tiles from thousands of slides **without labels**.
+It learns a general "language" of tissue: what nuclei, glands, stroma and
+inflammation look like. Its features are then reused for many tasks (detecting
+metastases, cancer subtyping, predicting mutations) with only a small number of
+labelled examples. Examples: Phikon (Owkin), UNI (Mahmood Lab), Virchow (Paige),
+H-optimus (Bioptimus).
+
+**Self-supervised learning** — training without a pathologist's labels: the model is
+given a task made up from the images themselves, e.g. "recognise that two
+differently cropped and recoloured views come from the same tile" or "reconstruct
+the masked parts of the image" (Phikon uses iBOT, which combines both ideas).
+Labels in pathology are expensive (hours of a specialist's time), while unlabelled
+slides number in the millions — which is why this approach works so well here.
+
+**TCGA (The Cancer Genome Atlas)** — a public US dataset of about 11,000 patients
+with 33 cancer types: H&E slides (WSIs) plus genetic and clinical data. The most
+common data source for pretraining pathology foundation models (Phikon: about
+40 million tiles from TCGA).
+
+**Magnification vs. µm/px** — "20×" and "40×" are names from the optical
+microscope; in digital pathology the resolution in micrometres per pixel is more
+precise: 40× ≈ 0.25 µm/px, 20× ≈ 0.5 µm/px, 10× ≈ 1 µm/px. The model only sees
+pixels, so it matters that its input shows tissue at the scale it was trained on —
+otherwise a cell nucleus has the "wrong size" for it. That is why PCam patches (10×)
+are upscaled from 96 to 224 px before being fed to Phikon (trained at 20×).
+
+**Linear probe** — a way to assess the quality of features: the foundation model is
+frozen and only the simplest classifier (logistic regression) is trained on its
+output. If that is enough to tell tumour from normal tissue well, the features
+already "know" about morphology. Advantages: fast (seconds instead of hours), needs
+little data, hard to overfit.

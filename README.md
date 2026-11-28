@@ -15,7 +15,7 @@ Work proceeds in stages described in [PLAN.md](PLAN.md).
 - [x] Stage 0 — project skeleton, PCam download script
 - [x] Stage 1 — PCam exploration ([notebook](notebooks/01_pcam_eda.ipynb))
 - [x] Stage 2 — CNN baseline (ResNet18, test AUC 0.949)
-- [ ] Stage 3 — pathology foundation model + linear probe
+- [x] Stage 3 — pathology foundation model + linear probe (Phikon, test AUC 0.981)
 - [ ] Stage 4 — first whole-slide image
 - [ ] Stage 5 — tumour heatmap
 - [ ] Stage 6 — Streamlit viewer
@@ -63,11 +63,31 @@ PCam test set (full, 32,768 patches). Threshold 0.5 for accuracy / F1 / sensitiv
 | Stage | Model | Training data | Test AUC | Accuracy | F1 | Sensitivity | Specificity |
 |---|---|---|---|---|---|---|---|
 | 2 | ResNet18, ImageNet weights, fine-tuned 5 epochs | 20k of 262k patches | 0.949 | 0.869 | 0.861 | 0.810 | 0.927 |
+| 3 | ResNet50, ImageNet weights, **frozen** + logistic regression | same 20k | 0.908 | 0.814 | 0.796 | 0.726 | 0.901 |
+| 3 | **Phikon** (ViT-B, self-supervised on TCGA histology), **frozen** + logistic regression | same 20k | **0.981** | **0.925** | **0.921** | **0.873** | **0.976** |
 
-Reproduce: `uv run python -m patholab.train --config configs/resnet18_pcam.yaml`
-(≈5 min on an Apple M1 with MPS; runs on CPU too, just slower).
+All three use the same class-balanced 20k training patches (same seed) and the full test set.
 
-<img src="docs/figures/stage2_resnet18_confusion.png" width="320" alt="Stage 2 confusion matrix">
+**Takeaway.** A frozen backbone pretrained on *histology* with a plain logistic regression on
+top beats a CNN fine-tuned end-to-end (AUC 0.98 vs 0.95), while a frozen backbone pretrained on
+*natural photos* (ImageNet) does clearly worse (0.91). What the backbone was pretrained on
+matters more than training the whole network on our small labelled set.
+
+Reproduce:
+
+```bash
+# Stage 2 (≈5 min on an Apple M1 with MPS; runs on CPU too, just slower)
+uv run python -m patholab.train --config configs/resnet18_pcam.yaml
+# Stage 3: extract frozen features once (Phikon ≈35 min on M1), then fit the probe (seconds)
+uv run python -m patholab.features --config configs/probe_phikon.yaml
+uv run python -m patholab.linear_probe --config configs/probe_phikon.yaml
+```
+
+Phikon: [owkin/phikon](https://huggingface.co/owkin/phikon) (revision pinned in the config),
+Owkin non-commercial license — used here for research and education only.
+
+<img src="docs/figures/stage2_resnet18_confusion.png" width="320" alt="Stage 2 ResNet18 confusion matrix">
+<img src="docs/figures/stage3_phikon_confusion.png" width="320" alt="Stage 3 Phikon probe confusion matrix">
 
 ## Viewer (early version)
 
