@@ -69,6 +69,17 @@ Reproduce: `uv run python -m patholab.train --config configs/resnet18_pcam.yaml`
 
 <img src="docs/figures/stage2_resnet18_confusion.png" width="320" alt="Stage 2 confusion matrix">
 
+## Viewer (early version)
+
+A small Streamlit app to browse test-set predictions: metrics with an adjustable
+decision threshold, confusion matrix, and a gallery of patches filtered by outcome
+(missed tumours, false alarms, ...). It only reads precomputed files from `outputs/`.
+
+```bash
+uv run python -m patholab.evaluate --run outputs/resnet18_pcam --save   # once, if missing
+uv run streamlit run app/streamlit_app.py                               # http://localhost:8501
+```
+
 ## Project layout
 
 ```

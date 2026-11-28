@@ -1,7 +1,7 @@
 """Evaluation: predictions, metrics and confusion-matrix plot.
 
-Usage (re-evaluate a trained run):
-    uv run python -m patholab.evaluate --run outputs/resnet18_pcam --split test
+Usage (re-evaluate a trained run and store per-patch predictions for the app):
+    uv run python -m patholab.evaluate --run outputs/resnet18_pcam --split test --save
 """
 
 from __future__ import annotations
@@ -13,12 +13,12 @@ from typing import Any
 
 import numpy as np
 import torch
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, roc_auc_score
 from torch import nn
 from torch.utils.data import DataLoader
 
 from patholab.datasets.pcam import PCamDataset, balanced_subset, load_labels
 from patholab.datasets.transforms import build_transforms
+from patholab.metrics import compute_metrics, save_predictions
 from patholab.models.factory import build_model
 from patholab.utils import get_device, load_config, seed_everything
 
@@ -37,20 +37,6 @@ def predict(
         all_p.append(torch.sigmoid(logits).cpu().numpy())
         all_y.append(y.numpy())
     return np.concatenate(all_y).astype(int), np.concatenate(all_p)
-
-
-def compute_metrics(y_true: np.ndarray, y_prob: np.ndarray, threshold: float) -> dict[str, Any]:
-    y_pred = (y_prob >= threshold).astype(int)
-    cm = confusion_matrix(y_true, y_pred, labels=[0, 1])
-    return {
-        "auc": float(roc_auc_score(y_true, y_prob)),
-        "accuracy": float(accuracy_score(y_true, y_pred)),
-        "f1": float(f1_score(y_true, y_pred, zero_division=0)),
-        "threshold": threshold,
-        "n": int(len(y_true)),
-        # rows = true class, columns = predicted class: [[TN, FP], [FN, TP]]
-        "confusion_matrix": cm.tolist(),
-    }
 
 
 def plot_confusion_matrix(cm: list[list[int]], path: Path, title: str) -> None:
@@ -94,6 +80,9 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Evaluate a trained run on a PCam split.")
     parser.add_argument("--run", type=Path, required=True, help="outputs/<run> directory")
     parser.add_argument("--split", default="test", choices=["train", "valid", "test"])
+    parser.add_argument(
+        "--save", action="store_true", help="write outputs/<run>/predictions_<split>.npz"
+    )
     args = parser.parse_args(argv)
 
     cfg = load_config(args.run / "config.yaml")
@@ -107,6 +96,9 @@ def main(argv: list[str] | None = None) -> None:
     y, p = predict(model, loader, device)
     metrics = compute_metrics(y, p, cfg["eval"]["threshold"])
     print(json.dumps(metrics, indent=2))
+    if args.save:
+        path = save_predictions(args.run, args.split, loader.dataset.indices, y, p)
+        print(f"saved {path}")
 
 
 if __name__ == "__main__":

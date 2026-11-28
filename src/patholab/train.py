@@ -8,6 +8,7 @@ Writes to outputs/<run_name>/:
     best.pt                weights with the best validation AUC
     metrics.json           per-epoch history + final test metrics
     confusion_matrix.png   test confusion matrix
+    predictions_test.npz   per-patch test probabilities (used by the Streamlit app)
 """
 
 from __future__ import annotations
@@ -22,7 +23,8 @@ import torch
 import yaml
 from torch import nn
 
-from patholab.evaluate import compute_metrics, make_loader, plot_confusion_matrix, predict
+from patholab.evaluate import make_loader, plot_confusion_matrix, predict
+from patholab.metrics import compute_metrics, save_predictions
 from patholab.models.factory import build_model
 from patholab.utils import get_device, load_config, seed_everything
 
@@ -90,6 +92,7 @@ def run(cfg: dict[str, Any], out_root: Path = Path("outputs")) -> dict[str, Any]
     test_loader = make_loader(cfg, "test", data["test_samples"], train=False)
     y, p = predict(model, test_loader, device)
     test = compute_metrics(y, p, threshold)
+    save_predictions(out_dir, "test", test_loader.dataset.indices, y, p)
     print(f"TEST  AUC {test['auc']:.4f}  acc {test['accuracy']:.4f}  F1 {test['f1']:.4f}")
 
     metrics = {"run_name": cfg["run_name"], "device": str(device), "history": history, "test": test}

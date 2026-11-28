@@ -1,0 +1,11 @@
+# Colours loosely inspired by H&E staining: eosin pink + hematoxylin purple.
+[theme]
+base = "light"
+primaryColor = "#9b2d8f"
+backgroundColor = "#fdf9fc"
+secondaryBackgroundColor = "#f3e8f5"
+textColor = "#2b1b33"
+font = "sans serif"
+
+[browser]
+gatherUsageStats = false
