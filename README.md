@@ -14,7 +14,7 @@ Work proceeds in stages described in [PLAN.md](PLAN.md).
 
 - [x] Stage 0 — project skeleton, PCam download script
 - [x] Stage 1 — PCam exploration ([notebook](notebooks/01_pcam_eda.ipynb))
-- [ ] Stage 2 — CNN baseline
+- [x] Stage 2 — CNN baseline (ResNet18, test AUC 0.949)
 - [ ] Stage 3 — pathology foundation model + linear probe
 - [ ] Stage 4 — first whole-slide image
 - [ ] Stage 5 — tumour heatmap
@@ -55,6 +55,19 @@ checks MD5 checksums and decompresses the HDF5 files into `data/pcam/`.
   MICCAI 2018 — <https://github.com/basveeling/pcam>
 - License: CC0 per the authors' repository (the Zenodo record lists MIT).
 - Derived from CAMELYON16: B. Ehteshami Bejnordi et al., JAMA 2017.
+
+## Results
+
+PCam test set (full, 32,768 patches). Threshold 0.5 for accuracy / F1 / sensitivity / specificity.
+
+| Stage | Model | Training data | Test AUC | Accuracy | F1 | Sensitivity | Specificity |
+|---|---|---|---|---|---|---|---|
+| 2 | ResNet18, ImageNet weights, fine-tuned 5 epochs | 20k of 262k patches | 0.949 | 0.869 | 0.861 | 0.810 | 0.927 |
+
+Reproduce: `uv run python -m patholab.train --config configs/resnet18_pcam.yaml`
+(≈5 min on an Apple M1 with MPS; runs on CPU too, just slower).
+
+<img src="docs/figures/stage2_resnet18_confusion.png" width="320" alt="Stage 2 confusion matrix">
 
 ## Project layout
 

@@ -90,3 +90,32 @@ the dye batch, the section thickness and the scanner (from blue-purple to
 pink-brown). This is a trap for a model: it may learn the hospital's colour instead
 of the morphology. Remedies: colour augmentation (Stage 2) and stain normalisation
 (Stage 4).
+
+## Stage 2
+
+**True / false positive and negative (TP, FP, TN, FN)** — the four cells of the
+confusion matrix. In detecting metastases the errors are not equivalent:
+a **false negative** (a missed metastasis) can mean the patient is undertreated,
+while a **false positive** usually ends with extra verification by a pathologist
+(e.g. immunohistochemical staining). That is why an assistive system is tuned to be
+more "sensitive", accepting more false alarms.
+
+**Sensitivity (recall)** — the share of true metastases the test detected:
+TP / (TP + FN). High sensitivity = few misses.
+
+**Specificity** — the share of normal cases the test correctly classified as normal:
+TN / (TN + FP). High specificity = few false alarms.
+Sensitivity and specificity "pull in opposite directions" — moving the decision
+threshold gains one at the cost of the other.
+
+**ROC curve and AUC** — the ROC curve shows sensitivity vs. (1 − specificity) for all
+possible thresholds. AUC (area under the curve) is a single, threshold-independent
+number: the probability that a random patch with tumour gets a higher score than a
+random patch without tumour. 0.5 = a coin toss, 1.0 = perfect separation. In
+CAMELYON16, AUC was the main measure for comparing algorithms with pathologists.
+
+**Immunohistochemistry (IHC)** — staining with antibodies that "light up" a specific
+protein. In breast cancer sentinel nodes, for example, staining for cytokeratins is
+used (proteins of epithelial cells, which are normally absent from a lymph node).
+It helps find single cancer cells missed in H&E; in CAMELYON16 it was used to verify
+the annotations.

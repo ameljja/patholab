@@ -1,0 +1,37 @@
+# Stage 2 baseline: ResNet18 (ImageNet weights) fine-tuned on a PCam subset.
+run_name: resnet18_pcam
+seed: 42
+
+data:
+  dir: data/pcam
+  train_samples: 20000   # class-balanced random subset; null = all 262,144
+  valid_samples: 4000    # used for model selection each epoch; null = all 32,768
+  test_samples: null     # final evaluation on the full test set
+  num_workers: 4
+
+augment:
+  rot90: true            # tissue has no "up": any 90-degree rotation is equally valid
+  hflip: true
+  vflip: true
+  color_jitter:          # small stain/scanner variations, keep it mild
+    brightness: 0.1
+    contrast: 0.1
+    saturation: 0.1
+    hue: 0.03
+
+model:
+  name: resnet18
+  pretrained: true
+  # Input normalisation must match the statistics the pretrained weights were trained with.
+  normalize_mean: [0.485, 0.456, 0.406]   # ImageNet
+  normalize_std: [0.229, 0.224, 0.225]
+
+train:
+  epochs: 5
+  batch_size: 128
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+
+eval:
+  batch_size: 256
+  threshold: 0.5
