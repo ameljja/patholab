@@ -154,3 +154,44 @@ frozen and only the simplest classifier (logistic regression) is trained on its
 output. If that is enough to tell tumour from normal tissue well, the features
 already "know" about morphology. Advantages: fast (seconds instead of hours), needs
 little data, hard to overfit.
+
+## Stage 4
+
+**How a pathologist reads a slide** — always from low to high magnification. First a
+glance at the whole section at low power (2–4×) to see its architecture: where the node
+capsule, the cortex and the fat are, and whether anything looks out of place. Then
+suspicious areas are examined at medium power (10×) and only then single cells at high
+power (20–40×). A WSI viewer copies this workflow, and so does our code: tissue is found
+on a low-resolution overview, and pixels at full detail are read only where needed.
+
+**Resolution pyramid (pyramid levels)** — a WSI file stores the scan several times:
+level 0 is the full resolution (~0.25 µm/px, "40×"), and each further level is a
+downsampled copy (usually 2× or 4× smaller per step), down to a thumbnail. Reading a
+region "at 10×" means reading it from the level closest to 1 µm/px instead of shrinking
+the gigapixel original. Coordinates in OpenSlide are always given in level-0 pixels.
+
+**Tissue mask** — a binary map of where tissue is on the slide. Typically 70–90% of a
+slide is empty glass; skipping it saves most of the computation and avoids asking a
+model about patches it has never seen (glass, dust, pen marks).
+
+**Otsu's threshold** — an automatic way to split a histogram with two peaks into two
+classes: it chooses the cut for which the two groups are as different from each other
+as possible (maximal between-class variance). On a slide, the two peaks are colourless
+glass (low saturation) and stained tissue (high saturation).
+
+**Tiling** — cutting the tissue into small, fixed-size squares that a model can process
+one at a time. Tiles are defined in physical units (here 96 px at ~0.97 µm/px ≈ 93 µm,
+the same as a PCam patch), so they cover the same piece of tissue regardless of the
+scanner's exact resolution.
+
+**Optical density (OD)** — a measure of how much light the stained tissue absorbs:
+OD = −log(I / I₀), where I is the transmitted light and I₀ the light through empty
+glass. By the Beer–Lambert law OD grows linearly with the amount of dye, which makes it
+possible to "unmix" a colour into the contributions of haematoxylin and eosin.
+
+**Stain normalisation (Macenko method)** — a way to reduce stain variability
+(see Stage 1). For each image it estimates the two colour vectors of haematoxylin and
+eosin in OD space, computes how much of each dye every pixel contains, and re-colours
+the image with the vectors of a reference image. The morphology stays the same; only
+the "shade" of the lab changes. It is one of the standard preprocessing steps when
+slides come from more than one hospital.
