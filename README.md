@@ -100,6 +100,8 @@ A small Streamlit app to browse test-set predictions: metrics with an adjustable
 decision threshold, confusion matrix, and a gallery of patches filtered by outcome
 (missed tumours, false alarms, ...). It only reads precomputed files from `outputs/`.
 
+![PathoLab viewer: metrics, confusion matrix and a gallery of test patches for the Phikon linear probe](docs/figures/viewer.jpg)
+
 ```bash
 uv run python -m patholab.evaluate --run outputs/resnet18_pcam --save   # once, if missing
 uv run streamlit run app/streamlit_app.py                               # http://localhost:8501
