@@ -118,3 +118,9 @@ scripts/         one-off utilities (data download)
 docs/glossary.md histology / pathology glossary
 tests/
 ```
+
+## License
+
+The code is released under the [MIT License](LICENSE). It does not cover the data or
+model weights used by the project, which keep their own terms: PCam is CC0, and
+Phikon weights are under Owkin's non-commercial license.

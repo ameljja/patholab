@@ -3,6 +3,8 @@ name = "patholab"
 version = "0.1.0"
 description = "Educational digital pathology project: PCam patch classification to CAMELYON16 WSI heatmaps."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "h5py>=3.16.0",
