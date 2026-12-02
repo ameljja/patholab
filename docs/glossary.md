@@ -174,10 +174,14 @@ the gigapixel original. Coordinates in OpenSlide are always given in level-0 pix
 slide is empty glass; skipping it saves most of the computation and avoids asking a
 model about patches it has never seen (glass, dust, pen marks).
 
-**Otsu's threshold** — an automatic way to split a histogram with two peaks into two
-classes: it chooses the cut for which the two groups are as different from each other
-as possible (maximal between-class variance). On a slide, the two peaks are colourless
-glass (low saturation) and stained tissue (high saturation).
+**Otsu's threshold / triangle threshold** — two automatic ways to pick a cut in a
+histogram. Otsu chooses the cut for which the two groups are as different from each other
+as possible (maximal between-class variance); it works best for two balanced peaks. The
+triangle method finds the "foot" of one dominant peak by drawing a line from the peak to
+the end of the histogram's tail and taking the point farthest below it. On a slide's
+saturation histogram, glass is one tall narrow peak and tissue a long tail from pale fat
+to dense lymphoid tissue: Otsu then separates pale from dense tissue and loses the pale
+part, while the triangle method separates glass from all tissue. Notebook 02 compares both.
 
 **Tiling** — cutting the tissue into small, fixed-size squares that a model can process
 one at a time. Tiles are defined in physical units (here 96 px at ~0.97 µm/px ≈ 93 µm,

@@ -11,10 +11,14 @@ tissue_mask:
   # The mask is computed on a whole-slide overview at this resolution. 16 um/px turns a
   # ~100k px wide CAMELYON16 slide into ~1.5k px: plenty to find tissue, cheap to compute.
   overview_mpp: 16.0
-  min_saturation: 0.05     # floor under Otsu's threshold on HSV saturation
+  # Threshold on HSV saturation. "triangle" cuts at the foot of the glass peak and keeps
+  # pale tissue (fat, loose stroma); "otsu" tends to keep only densely stained tissue.
+  method: triangle
+  min_saturation: 0.02     # floor under the threshold, against compression noise on glass
   max_darkness: 0.15       # pixels darker than this (scanner borders, ink) are not tissue
-  closing_radius: 2        # px at overview_mpp (~32 um): bridges pale gaps such as fat
-  opening_radius: 2        # removes dust specks
+  median_size: 3           # median filter on saturation before thresholding
+  closing_radius: 2        # px at overview_mpp (~32 um): bridges gaps between fat cells
+  opening_radius: 2        # removes thin lines and dust specks
   min_area_px: 64          # drops tissue islands smaller than ~0.016 mm2
 
 tiling:

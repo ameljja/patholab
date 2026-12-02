@@ -79,30 +79,57 @@ def concentrations(rgb: np.ndarray, stains: np.ndarray) -> np.ndarray:
     return conc.T
 
 
+@dataclass(frozen=True)
+class StainProfile:
+    """The staining of an image or a whole slide: unit H&E vectors and dye amount scale."""
+
+    stains: np.ndarray  # (3, 2), columns: haematoxylin, eosin
+    max_concentrations: np.ndarray  # (2,), high percentile of each dye's concentration
+
+
+def stain_profile(rgb: np.ndarray, max_percentile: float = 99.0) -> StainProfile:
+    """Estimate the staining of ``rgb``.
+
+    For a whole slide, pass many tiles stacked into one array (e.g. ``np.concatenate``
+    along an axis): a profile estimated from many tiles is far more stable than one
+    estimated per tile, and also works for pale tiles (fat, loose stroma) that hold
+    too little stain to estimate anything on their own.
+    """
+    stains = estimate_stains(rgb)
+    conc = concentrations(rgb, stains)
+    return StainProfile(stains, np.percentile(conc, max_percentile, axis=0))
+
+
 @dataclass
 class MacenkoNormalizer:
     """Map the colours of any H&E image onto a reference staining.
 
-    Defaults to the standard reference; call ``fit`` to use a tile of your own as the
+    Defaults to the standard reference; call ``fit`` to use an image of your own as the
     reference instead.
     """
 
-    target_stains: np.ndarray = field(default_factory=REFERENCE_STAINS.copy)
-    target_max_concentrations: np.ndarray = field(default_factory=REFERENCE_MAX_CONCENTRATIONS.copy)
+    target: StainProfile = field(
+        default_factory=lambda: StainProfile(
+            REFERENCE_STAINS.copy(), REFERENCE_MAX_CONCENTRATIONS.copy()
+        )
+    )
     max_percentile: float = 99.0
 
     def fit(self, rgb: np.ndarray) -> MacenkoNormalizer:
-        """Use ``rgb`` (a tissue-rich image) as the reference staining."""
-        self.target_stains = estimate_stains(rgb)
-        conc = concentrations(rgb, self.target_stains)
-        self.target_max_concentrations = np.percentile(conc, self.max_percentile, axis=0)
+        """Use ``rgb`` (a tissue-rich image, or several tiles stacked) as the reference."""
+        self.target = stain_profile(rgb, self.max_percentile)
         return self
 
-    def transform(self, rgb: np.ndarray) -> np.ndarray:
-        """Return ``rgb`` re-stained with the reference colours (same shape, uint8)."""
-        stains = estimate_stains(rgb)
-        conc = concentrations(rgb, stains)
-        max_conc = np.percentile(conc, self.max_percentile, axis=0)
-        conc *= self.target_max_concentrations / np.maximum(max_conc, 1e-6)
-        od = conc @ self.target_stains.T
+    def transform(self, rgb: np.ndarray, source: StainProfile | None = None) -> np.ndarray:
+        """Return ``rgb`` re-stained with the reference colours (same shape, uint8).
+
+        ``source`` is the staining of the slide the image comes from (see
+        ``stain_profile``); if omitted it is estimated from ``rgb`` itself, which needs
+        a reasonably stained image.
+        """
+        if source is None:
+            source = stain_profile(rgb, self.max_percentile)
+        conc = concentrations(rgb, source.stains)
+        conc *= self.target.max_concentrations / np.maximum(source.max_concentrations, 1e-6)
+        od = conc @ self.target.stains.T
         return od_to_rgb(od).reshape(rgb.shape)

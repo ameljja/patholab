@@ -21,7 +21,7 @@ Work proceeds in stages:
 - [x] Stage 1 — PCam exploration ([notebook](notebooks/01_pcam_eda.ipynb))
 - [x] Stage 2 — CNN baseline (ResNet18, test AUC 0.949)
 - [x] Stage 3 — pathology foundation model + linear probe (Phikon, test AUC 0.981)
-- [ ] Stage 4 — first whole-slide image
+- [x] Stage 4 — first whole-slide image: tissue mask, tiling, stain normalisation ([notebook](notebooks/02_first_wsi.ipynb))
 - [ ] Stage 5 — tumour heatmap
 - [ ] Stage 6 — Streamlit viewer
 - [ ] Stage 7 (optional) — slide-level MIL
@@ -61,6 +61,27 @@ checks MD5 checksums and decompresses the HDF5 files into `data/pcam/`.
 - License: CC0 per the authors' repository (the Zenodo record lists MIT).
 - Derived from CAMELYON16: B. Ehteshami Bejnordi et al., JAMA 2017.
 
+### CAMELYON16 whole-slide images
+
+400 H&E-stained sentinel lymph-node slides from two Dutch hospitals (Radboud UMC and UMC
+Utrecht), with tumour outlines drawn by pathologists. The full set is ~700 GB; the project uses
+four slides from the *test* set (the part PCam's test split was cut from, so none of them was
+seen in training):
+
+```bash
+uv run python scripts/download_camelyon16.py           # 4 slides + annotations, ~3.4 GB
+uv run python scripts/download_camelyon16.py --list    # what would be downloaded
+```
+
+Files come from the [CAMELYON16 bucket on AWS Open Data](https://registry.opendata.aws/camelyon/)
+and are checked against the MD5 checksums published there. Slides are read with
+[OpenSlide](https://openslide.org/) (installed as a Python wheel, no system package needed).
+
+- Source: B. Ehteshami Bejnordi et al., *Diagnostic Assessment of Deep Learning Algorithms for
+  Detection of Lymph Node Metastases in Women With Breast Cancer*, JAMA 2017 —
+  <https://camelyon16.grand-challenge.org/>
+- License: CC0.
+
 ## Results
 
 PCam test set (full, 32,768 patches). Threshold 0.5 for accuracy / F1 / sensitivity / specificity.
@@ -94,6 +115,27 @@ Owkin non-commercial license — used here for research and education only.
 <img src="docs/figures/stage2_resnet18_confusion.png" width="320" alt="Stage 2 ResNet18 confusion matrix">
 <img src="docs/figures/stage3_phikon_confusion.png" width="320" alt="Stage 3 Phikon probe confusion matrix">
 
+## Whole-slide images
+
+`patholab.wsi` turns a multi-gigabyte slide into tiles a model can read, without ever loading
+the slide into memory ([notebook](notebooks/02_first_wsi.ipynb), parameters in
+[`configs/wsi.yaml`](configs/wsi.yaml)):
+
+- **resolution pyramid** — every level is described in µm/px, so code asks for a physical
+  resolution rather than a level number and works across scanners;
+- **tissue mask** — threshold on HSV saturation of a 16 µm/px overview, computed in under a
+  second; the triangle method keeps pale tissue (fat, stroma) that Otsu's method discards;
+- **lazy tiling** — tile coordinates come from the mask, pixels are read one tile at a time at
+  the same physical scale as PCam (96 px at ~0.97 µm/px);
+- **Macenko stain normalisation** — maps each hospital's H&E colours onto one reference,
+  estimated once per slide.
+
+<img src="docs/figures/stage4_tissue_threshold.jpg" alt="Saturation histogram of a CAMELYON16 slide with the Otsu and triangle thresholds, and the tissue each one keeps">
+
+<img src="docs/figures/stage4_magnification.jpg" alt="The same metastasis at 0.6x, 2.5x, 10x and 40x, read from one slide file">
+
+<img src="docs/figures/stage4_stain_normalisation.jpg" alt="Tiles from two hospitals before and after Macenko stain normalisation">
+
 ## Viewer (early version)
 
 A small Streamlit app to browse test-set predictions: metrics with an adjustable
@@ -124,5 +166,5 @@ tests/
 ## License
 
 The code is released under the [MIT License](LICENSE). It does not cover the data or
-model weights used by the project, which keep their own terms: PCam is CC0, and
-Phikon weights are under Owkin's non-commercial license.
+model weights used by the project, which keep their own terms: PCam and CAMELYON16 are
+CC0, and Phikon weights are under Owkin's non-commercial license.

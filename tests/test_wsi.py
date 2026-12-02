@@ -15,12 +15,20 @@ from patholab.wsi.slide import (
 )
 from patholab.wsi.stain import (
     MacenkoNormalizer,
+    StainProfile,
     concentrations,
     estimate_stains,
     od_to_rgb,
+    stain_profile,
 )
 from patholab.wsi.tiling import Tile, iter_tiles, make_grid, read_tile
-from patholab.wsi.tissue import otsu_threshold, saturation, tissue_mask
+from patholab.wsi.tissue import (
+    otsu_threshold,
+    saturation,
+    stained_fraction,
+    tissue_mask,
+    triangle_threshold,
+)
 
 GLASS = (242, 240, 243)
 PINK = (210, 120, 170)
@@ -144,6 +152,23 @@ def test_otsu_matches_brute_force_and_separates_peaks():
     assert (high > threshold).mean() > 0.99
 
 
+def test_triangle_keeps_the_pale_tail_that_otsu_cuts_off():
+    # A slide-like histogram: a tall, narrow glass peak, pale tissue and dense tissue.
+    rng = np.random.default_rng(0)
+    glass = rng.normal(0.03, 0.005, 60_000)
+    pale = rng.uniform(0.06, 0.2, 25_000)
+    dense = rng.normal(0.45, 0.05, 15_000)
+    values = np.clip(np.concatenate([glass, pale, dense]), 0, 1)
+    triangle = triangle_threshold(values)
+    assert (glass <= triangle).mean() > 0.99
+    assert (pale > triangle).mean() > 0.95
+    assert (pale > otsu_threshold(values)).mean() < 0.5
+
+
+def test_triangle_of_a_single_value():
+    assert triangle_threshold(np.full(100, 0.5)) == pytest.approx(0.5, abs=1 / 256)
+
+
 def test_saturation_of_grey_is_zero():
     rgb = np.array([[[128, 128, 128], [255, 0, 0], [0, 0, 0]]], dtype=np.uint8)
     np.testing.assert_allclose(saturation(rgb), [[0.0, 1.0, 0.0]])
@@ -154,11 +179,24 @@ def test_tissue_mask_finds_tissue_and_ignores_specks_and_ink():
     image[10:12, 10:12] = PINK  # dust speck, smaller than min_area_px
     image[220:240, 20:60] = (5, 5, 30)  # dark ink, saturated but not tissue
     mask = tissue_mask(image, min_area_px=16)
+    assert (mask == tissue_mask(image, method="otsu", min_area_px=16)).all()
     expected = np.zeros(mask.shape, dtype=bool)
     expected[64:192, 128:384] = True
     assert (mask == expected).mean() > 0.995
     assert not mask[10:12, 10:12].any()
     assert not mask[220:240, 20:60].any()
+
+
+def test_stained_fraction_separates_fat_from_cells():
+    tile = np.empty((10, 10, 3), dtype=np.uint8)
+    tile[:] = GLASS
+    tile[:, :3] = PINK  # three stained columns, the rest empty space
+    assert stained_fraction(tile) == pytest.approx(0.3)
+
+
+def test_tissue_mask_rejects_unknown_method():
+    with pytest.raises(ValueError, match="unknown method"):
+        tissue_mask(slide_image(), method="kmeans")
 
 
 # --- tiling ----------------------------------------------------------------------------
@@ -254,6 +292,18 @@ def test_normalisation_maps_one_lab_onto_another():
     # Pure-eosin pixels have little red OD and fall under the standard 0.15 OD cut-off, so
     # the estimate is approximate; the colour error still drops several-fold.
     assert after < before / 3, (before, after)
+
+
+def test_slide_profile_normalises_pale_tiles():
+    conc = random_concentrations(seed=2)
+    slide_profile = stain_profile(stained(STAINS_A, conc))
+    pale = stained(STAINS_A, conc * 0.05)  # e.g. fat: almost no stain at all
+    with pytest.raises(ValueError):
+        MacenkoNormalizer().transform(pale)
+    result = MacenkoNormalizer().transform(pale, source=slide_profile)
+    assert result.shape == pale.shape
+    assert isinstance(slide_profile, StainProfile)
+    assert slide_profile.stains.shape == (3, 2)
 
 
 def test_stain_estimation_needs_stained_pixels():
