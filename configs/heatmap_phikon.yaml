@@ -30,6 +30,7 @@ heatmap:
   figure_width: 12        # inches
   stack_aspect: 1.6       # slides wider than this (width / height) get panels stacked
   dpi: 120
+  thumbnail_quality: 90    # JPEG quality of the saved thumbnail (read by the viewer)
 
 evaluation:
   # The pathologists' outlines are rasterised at this resolution to measure how much of

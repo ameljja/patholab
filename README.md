@@ -23,7 +23,7 @@ Work proceeds in stages:
 - [x] Stage 3 — pathology foundation model + linear probe (Phikon, test AUC 0.981)
 - [x] Stage 4 — first whole-slide image: tissue mask, tiling, stain normalisation ([notebook](notebooks/02_first_wsi.ipynb))
 - [x] Stage 5 — tumour heatmap on whole slides (Dice 0.73–0.75 on two macrometastases)
-- [ ] Stage 6 — Streamlit viewer
+- [x] Stage 6 — Streamlit viewer: whole-slide heatmaps with a zoom into any tile
 - [ ] Stage 7 (optional) — slide-level MIL
 
 ## Setup
@@ -175,17 +175,26 @@ Tile features are cached in `outputs/features/wsi/`, so re-running with another 
 probe takes seconds. Per-slide results (`tiles.npz`, `overlay.png`) and `metrics.json` go to
 `outputs/heatmap_phikon/`.
 
-## Viewer (early version)
+## Viewer
 
-A small Streamlit app to browse test-set predictions: metrics with an adjustable
-decision threshold, confusion matrix, and a gallery of patches filtered by outcome
-(missed tumours, false alarms, ...). It only reads precomputed files from `outputs/`.
+A Streamlit app that only reads precomputed results from `outputs/` (no model runs in it):
 
-![PathoLab viewer: metrics, confusion matrix and a gallery of test patches for the Phikon linear probe](docs/figures/viewer.jpg)
+- **Whole slides** — pick a slide, adjust the heatmap opacity and the decision threshold (the
+  slide's Dice, false alarms and missed tumour tiles update with it), toggle the pathologists'
+  outline, then click any tile on the heatmap, or jump to one from a list (false alarms by
+  probability, missed tumour, detected tumour). The selected tile is read from the slide file twice: with its ~0.65 mm
+  neighbourhood, and at the scanner's full resolution (~0.23 µm/px, "40x").
+- **PCam patches** — test-set metrics with an adjustable threshold, confusion matrix, and a
+  gallery of patches filtered by outcome (missed tumours, false alarms, ...).
+
+![Whole-slide page: clicking a tile inside a metastasis and then a false alarm in fat tissue, each shown with its neighbourhood and at 40x](docs/figures/stage6_viewer.gif)
+
+![PCam page: metrics, confusion matrix and a gallery of test patches for the Phikon linear probe](docs/figures/viewer.jpg)
 
 ```bash
-uv run python -m patholab.evaluate --run outputs/resnet18_pcam --save   # once, if missing
-uv run streamlit run app/streamlit_app.py                               # http://localhost:8501
+uv run streamlit run app/streamlit_app.py      # http://localhost:8501
+# PCam page needs saved predictions (written by train / linear_probe, or):
+uv run python -m patholab.evaluate --run outputs/resnet18_pcam --save
 ```
 
 ## Project layout

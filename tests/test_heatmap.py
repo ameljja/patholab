@@ -11,6 +11,7 @@ from test_wsi import FakeSlide, slide_image
 from torch import nn
 
 from patholab import heatmap
+from patholab.metrics import tile_agreement
 from patholab.wsi.annotations import Polygon, rasterize, read_asap_xml
 from patholab.wsi.tiling import MaskFraction, make_grid
 
@@ -102,7 +103,7 @@ def test_heatmap_grid_puts_each_tile_in_its_cell():
 def test_tile_agreement_dice_and_iou():
     truth = np.array([1, 1, 1, 0, 0, 0])
     prob = np.array([0.9, 0.8, 0.1, 0.7, 0.2, 0.1])  # 2 TP, 1 FN, 1 FP
-    out = heatmap.tile_agreement(truth, prob, threshold=0.5)
+    out = tile_agreement(truth, prob, threshold=0.5)
     assert out["dice"] == pytest.approx(2 * 2 / (2 * 2 + 1 + 1))
     assert out["iou"] == pytest.approx(2 / 4)
     assert out["auc"] == pytest.approx(6.5 / 9)  # the 0.1 vs 0.1 pair is a tie
@@ -110,9 +111,9 @@ def test_tile_agreement_dice_and_iou():
 
 def test_tile_agreement_on_tumour_free_slide():
     truth = np.zeros(4)
-    clean = heatmap.tile_agreement(truth, np.array([0.1, 0.2, 0.3, 0.4]), 0.5)
+    clean = tile_agreement(truth, np.array([0.1, 0.2, 0.3, 0.4]), 0.5)
     assert clean["dice"] is None and clean["iou"] is None and clean["specificity"] == 1.0
-    noisy = heatmap.tile_agreement(truth, np.array([0.1, 0.2, 0.3, 0.9]), 0.5)
+    noisy = tile_agreement(truth, np.array([0.1, 0.2, 0.3, 0.9]), 0.5)
     assert noisy["dice"] == 0.0 and noisy["false_positive_tiles"] == 1
     assert noisy["specificity"] == pytest.approx(0.75) and "auc" not in noisy
 
@@ -159,6 +160,7 @@ def configs(tmp_path):
             "figure_width": 4,
             "stack_aspect": 1.6,
             "dpi": 40,
+            "thumbnail_quality": 90,
         },
         "evaluation": {
             "annotation_mpp": 2.0,
@@ -196,6 +198,7 @@ def test_process_slide_end_to_end_and_reuses_cached_features(configs, tmp_path):
     assert saved["prob"].shape == (8,) and saved["heatmap"].shape == (4, 8)
     assert np.nanmax(saved["heatmap"]) == pytest.approx(0.95)
     assert (out_dir / "s" / "overlay.png").stat().st_size > 0
+    assert (out_dir / "s" / "thumbnail.jpg").stat().st_size > 0
 
     # Second run: features come from the cache, the model is never built.
     again = heatmap.process_slide(*args, get_model, DarknessProbe(), xml, out_dir)

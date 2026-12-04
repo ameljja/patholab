@@ -13,7 +13,7 @@ For every slide:
   5. if the slide has a CAMELYON16 annotation, each tile also gets a true label (share of the
      tile inside the pathologists' outline) and the heatmap is scored against it (Dice, IoU).
 
-Outputs: ``outputs/<run_name>/<slide>/{tiles.npz, overlay.png}`` and
+Outputs: ``outputs/<run_name>/<slide>/{tiles.npz, thumbnail.jpg, overlay.png}`` and
 ``outputs/<run_name>/metrics.json``.
 """
 
@@ -33,12 +33,13 @@ import joblib
 import numpy as np
 import torch
 import yaml
+from PIL import Image
 from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
 from patholab.features import feature_transform
 from patholab.linear_probe import probe_path
-from patholab.metrics import compute_metrics
+from patholab.metrics import tile_agreement
 from patholab.models.feature_extractors import build_extractor
 from patholab.utils import get_device, load_config, seed_everything
 from patholab.wsi.annotations import Polygon, rasterize, read_asap_xml
@@ -167,33 +168,6 @@ def tumour_fractions(
     shape = (int(np.ceil(grid.height0 / downsample)), int(np.ceil(grid.width0 / downsample)))
     fraction_of = MaskFraction(rasterize(polygons, shape, downsample), downsample)
     return np.array([fraction_of(x, y, grid.extent) for x, y in coords], dtype=np.float32)
-
-
-def tile_agreement(truth: np.ndarray, prob: np.ndarray, threshold: float) -> dict[str, Any]:
-    """Overlap of predicted and true tumour tiles.
-
-    Dice = 2·|P∩T| / (|P|+|T|) and IoU = |P∩T| / |P∪T|, counted in tiles; both are None
-    when neither the model nor the annotation marks any tile (nothing to overlap).
-    """
-    truth = truth.astype(bool)
-    pred = prob >= threshold
-    tp = int(np.sum(pred & truth))
-    fp = int(np.sum(pred & ~truth))
-    fn = int(np.sum(~pred & truth))
-    union = tp + fp + fn
-    out: dict[str, Any] = {
-        "dice": 2 * tp / (2 * tp + fp + fn) if union else None,
-        "iou": tp / union if union else None,
-        "true_positive_tiles": tp,
-        "false_positive_tiles": fp,
-        "false_negative_tiles": fn,
-    }
-    if truth.any() and (~truth).any():
-        m = compute_metrics(truth.astype(int), prob, threshold)
-        out |= {k: m[k] for k in ("auc", "sensitivity", "specificity")}
-    elif len(truth) and not truth.any():  # tumour-free slide: only false alarms can happen
-        out["specificity"] = float(np.mean(~pred))
-    return out
 
 
 # --------------------------------------------------------------------------- figure
@@ -347,6 +321,8 @@ def process_slide(
         overview_downsample=overview_ds,
         mpp0=mpp0,
     )
+    # The thumbnail lets the Stage 6 viewer draw the heatmap without reading the slide.
+    Image.fromarray(overview).save(slide_dir / "thumbnail.jpg", quality=hcfg["thumbnail_quality"])
     plot_overlay(overview, overview_ds, grid, heat, polygons, slide_dir / "overlay.png", name, hcfg)
     return metrics
 

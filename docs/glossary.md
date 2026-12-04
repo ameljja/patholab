@@ -237,3 +237,32 @@ histiocytes (large macrophages with abundant cytoplasm) in the sinuses, and crus
 poorly fixed tissue at the edge of a section. On the heatmaps, false alarms appear as
 scattered single tiles inside the lymphoid tissue and along the edges of tissue fragments;
 which of these they are needs a look at high magnification (Stage 6 viewer).
+
+## Stage 6
+
+**Annotation boundary effect** — zooming into the "false alarms" with the highest probability
+shows that many of them are real tumour cells just outside the pathologists' outline: the
+outline was drawn by hand at low magnification and follows the edge of a metastasis only
+roughly. Part of what the metrics call false positives is therefore an imprecise reference,
+not a model error. That is why medical AI papers report how the ground truth was made, and
+why scoring at tile level (rather than pixel level) is the fairer choice here.
+
+**Tumour mimics in a lymph node** — on the tumour-free slide (test_062), the strongest false
+alarms lie inside lymphoid tissue where a few larger cells with pale, open nuclei sit among
+the small dark lymphocytes; these are most likely histiocytes or activated cells of a
+germinal centre. At 10x, a model sees "large pale nuclei in a cluster" and leans towards
+tumour; a pathologist also uses the context (the cells' arrangement, the surrounding follicle)
+and, when unsure, an immunohistochemical stain (cytokeratin is positive in breast-cancer cells,
+negative in histiocytes and lymphocytes).
+
+**Low-power and high-power view** — pathologists' terms for scanning a slide at low
+magnification (to see architecture: where the follicles, sinuses and fat are) and confirming
+at high magnification (to see the cells: nuclear size, shape, nucleoli, mitoses). The viewer
+mirrors this: the heatmap is the low-power view, the neighbourhood and the 40x tile are the
+high-power view.
+
+**Adipose tissue as a false alarm** — some false alarms on test_001 sit in fat at the edge of a
+lymph node: large empty fat cells with thin membranes and a few cells squeezed between them.
+At 10x such a tile holds little stained tissue and an unusual texture; the model is unsure
+(P ≈ 0.6) rather than confident. It is a reminder that a model only knows the kinds of tissue
+it was trained on, and PCam patches were sampled mostly from cell-rich regions.

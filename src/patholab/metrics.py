@@ -29,6 +29,33 @@ def compute_metrics(y_true: np.ndarray, y_prob: np.ndarray, threshold: float) ->
     }
 
 
+def tile_agreement(truth: np.ndarray, prob: np.ndarray, threshold: float) -> dict[str, Any]:
+    """Overlap of predicted and true tumour tiles.
+
+    Dice = 2·|P∩T| / (|P|+|T|) and IoU = |P∩T| / |P∪T|, counted in tiles; both are None
+    when neither the model nor the annotation marks any tile (nothing to overlap).
+    """
+    truth = truth.astype(bool)
+    pred = prob >= threshold
+    tp = int(np.sum(pred & truth))
+    fp = int(np.sum(pred & ~truth))
+    fn = int(np.sum(~pred & truth))
+    union = tp + fp + fn
+    out: dict[str, Any] = {
+        "dice": 2 * tp / (2 * tp + fp + fn) if union else None,
+        "iou": tp / union if union else None,
+        "true_positive_tiles": tp,
+        "false_positive_tiles": fp,
+        "false_negative_tiles": fn,
+    }
+    if truth.any() and (~truth).any():
+        m = compute_metrics(truth.astype(int), prob, threshold)
+        out |= {k: m[k] for k in ("auc", "sensitivity", "specificity")}
+    elif len(truth) and not truth.any():  # tumour-free slide: only false alarms can happen
+        out["specificity"] = float(np.mean(~pred))
+    return out
+
+
 def predictions_path(run_dir: Path, split: str) -> Path:
     return Path(run_dir) / f"predictions_{split}.npz"
 
