@@ -1,0 +1,41 @@
+# Stage 5: tumour-probability heatmaps with the Stage 3 Phikon linear probe.
+# Needs: slides (scripts/download_camelyon16.py) and a fitted probe
+#        (uv run python -m patholab.linear_probe --config configs/probe_phikon.yaml).
+# Run:   uv run python -m patholab.heatmap --config configs/heatmap_phikon.yaml
+run_name: heatmap_phikon
+seed: 42
+
+# Slides, tissue mask and tile grid: the same settings as notebook 02. Tiles are 96 px at
+# ~0.97 um/px, i.e. the physical scale of PCam patches the probe was trained on.
+wsi_config: configs/wsi.yaml
+
+probe:
+  # Feature extractor settings (model, revision, resize, normalisation) are read from the
+  # probe's own config, so tiles are preprocessed exactly like the training patches.
+  config: configs/probe_phikon.yaml
+  run_dir: outputs/probe_phikon       # holds probe.joblib
+
+# Per-slide tile features (the slow step) are cached here and reused on re-runs.
+features_dir: outputs/features/wsi
+
+inference:
+  batch_size: 64
+  num_workers: 4          # processes reading tiles from the slide while the model runs
+
+heatmap:
+  threshold: 0.5          # P(tumour) at which a tile counts as tumour, as in Stage 3
+  colormap: inferno
+  alpha: 0.8              # opacity of a P=1 tile; lower probabilities fade out proportionally
+  outline_color: "#00e5ff"
+  figure_width: 12        # inches
+  stack_aspect: 1.6       # slides wider than this (width / height) get panels stacked
+  dpi: 120
+
+evaluation:
+  # The pathologists' outlines are rasterised at this resolution to measure how much of
+  # each tile they cover; a tile (~93 um) spans ~12 px at 8 um/px.
+  annotation_mpp: 8.0
+  # A tile's true label is "tumour" if at least this share of it lies inside the outline.
+  min_tumour_fraction: 0.5
+  # Dice / IoU are also reported at these thresholds, to show how the choice matters.
+  report_thresholds: [0.5, 0.8, 0.9, 0.95, 0.99]

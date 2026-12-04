@@ -86,9 +86,7 @@ def iter_tiles(
     """
     if not 0.0 <= min_tissue <= 1.0:
         raise ValueError("min_tissue must be in [0, 1]")
-    # Prefix sums let us count tissue pixels in any rectangle in O(1).
-    integral = np.pad(mask.astype(np.int64).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
-    mask_h, mask_w = mask.shape
+    fraction_of = MaskFraction(mask, mask_downsample)
     n_cols = (
         int((grid.width0 - grid.extent) // grid.stride) + 1 if grid.width0 >= grid.extent else 0
     )
@@ -97,21 +95,39 @@ def iter_tiles(
     )
     for row in range(n_rows):
         y = row * grid.stride
-        top = min(mask_h - 1, int(y / mask_downsample))
-        bottom = max(top + 1, min(mask_h, round((y + grid.extent) / mask_downsample)))
         for col in range(n_cols):
             x = col * grid.stride
-            left = min(mask_w - 1, int(x / mask_downsample))
-            right = max(left + 1, min(mask_w, round((x + grid.extent) / mask_downsample)))
-            covered = (
-                integral[bottom, right]
-                - integral[top, right]
-                - integral[bottom, left]
-                + integral[top, left]
-            )
-            fraction = covered / ((bottom - top) * (right - left))
+            fraction = fraction_of(x, y, grid.extent)
             if fraction >= min_tissue:
-                yield Tile(round(x), round(y), float(fraction))
+                yield Tile(round(x), round(y), fraction)
+
+
+class MaskFraction:
+    """Share of any level-0 square covered by a low-resolution boolean mask, in O(1).
+
+    ``mask`` pixel (x, y) covers level-0 pixels (x * mask_downsample, y * mask_downsample).
+    Used for tissue (which tiles to keep) and for annotated tumour (a tile's true label).
+    """
+
+    def __init__(self, mask: np.ndarray, mask_downsample: float) -> None:
+        # Prefix sums let us count mask pixels in any rectangle with four lookups.
+        self._integral = np.pad(mask.astype(np.int64).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        self._height, self._width = mask.shape
+        self._downsample = mask_downsample
+
+    def __call__(self, x: float, y: float, extent: float) -> float:
+        ds, integral = self._downsample, self._integral
+        top = min(self._height - 1, int(y / ds))
+        bottom = max(top + 1, min(self._height, round((y + extent) / ds)))
+        left = min(self._width - 1, int(x / ds))
+        right = max(left + 1, min(self._width, round((x + extent) / ds)))
+        covered = (
+            integral[bottom, right]
+            - integral[top, right]
+            - integral[bottom, left]
+            + integral[top, left]
+        )
+        return float(covered / ((bottom - top) * (right - left)))
 
 
 def read_tile(slide: SlideLike, grid: TileGrid, tile: Tile) -> np.ndarray:

@@ -199,3 +199,41 @@ eosin in OD space, computes how much of each dye every pixel contains, and re-co
 the image with the vectors of a reference image. The morphology stays the same; only
 the "shade" of the lab changes. It is one of the standard preprocessing steps when
 slides come from more than one hospital.
+
+## Stage 5
+
+**Tumour probability heatmap** — a map of a slide in which every tile is coloured by the
+model's estimated probability that it contains tumour. It is not a diagnosis but a guide for
+the eye: it shows a pathologist where to zoom in first, which is how such tools are meant to
+be used (as a "second reader" that speeds up the search for small metastases).
+
+**Ground-truth annotation (pathologist's outline)** — in CAMELYON16, pathologists outlined
+every metastasis as a polygon, checked with immunohistochemistry (cytokeratin staining, which
+makes epithelial cancer cells stand out in a lymph node). The outlines are the "truth" used
+for scoring, but they are drawn by hand at a limited zoom, so their edges are approximate and
+very small groups of cells may be outlined loosely or not at all.
+
+**Subcapsular sinus** — the space just under the capsule of a lymph node, into which lymph
+from the afferent vessels flows first. Cancer cells carried by the lymph usually settle here
+first, so small metastases are typically found at the edge of the node; the micrometastasis
+in test_065 lies at the node's edge too. Pathologists screen this rim carefully.
+
+**Dice coefficient and IoU (intersection over union)** — two measures of how well a
+predicted region overlaps the true one. IoU = overlap / union; Dice = 2·overlap / (size of
+prediction + size of truth). Both are 1 for a perfect match and 0 for no overlap; Dice is
+always a bit higher than IoU. Unlike AUC they depend on the chosen threshold, and they punish
+false alarms heavily when the true region is small.
+
+**Prevalence and the decision threshold** — prevalence is how common the positive class is.
+A model trained on balanced data (PCam: 50% tumour) learns probabilities that fit that 50%
+world. On a slide where 0.1% of the tissue is tumour, the same 1–2% false-alarm rate yields
+far more false tiles than true ones. This is the same reason screening tests in medicine
+produce many false positives when a disease is rare: the threshold must be chosen for the
+setting where the test is used, on data that are not the test set.
+
+**False positives in a lymph node** — normal structures can resemble tumour at the scale of
+one tile: germinal centres (clusters of large, pale, actively dividing B cells), clusters of
+histiocytes (large macrophages with abundant cytoplasm) in the sinuses, and crushed or
+poorly fixed tissue at the edge of a section. On the heatmaps, false alarms appear as
+scattered single tiles inside the lymphoid tissue and along the edges of tissue fragments;
+which of these they are needs a look at high magnification (Stage 6 viewer).

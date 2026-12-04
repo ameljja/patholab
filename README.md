@@ -22,7 +22,7 @@ Work proceeds in stages:
 - [x] Stage 2 — CNN baseline (ResNet18, test AUC 0.949)
 - [x] Stage 3 — pathology foundation model + linear probe (Phikon, test AUC 0.981)
 - [x] Stage 4 — first whole-slide image: tissue mask, tiling, stain normalisation ([notebook](notebooks/02_first_wsi.ipynb))
-- [ ] Stage 5 — tumour heatmap
+- [x] Stage 5 — tumour heatmap on whole slides (Dice 0.73–0.75 on two macrometastases)
 - [ ] Stage 6 — Streamlit viewer
 - [ ] Stage 7 (optional) — slide-level MIL
 
@@ -135,6 +135,45 @@ the slide into memory ([notebook](notebooks/02_first_wsi.ipynb), parameters in
 <img src="docs/figures/stage4_magnification.jpg" alt="The same metastasis at 0.6x, 2.5x, 10x and 40x, read from one slide file">
 
 <img src="docs/figures/stage4_stain_normalisation.jpg" alt="Tiles from two hospitals before and after Macenko stain normalisation">
+
+## Tumour heatmaps
+
+`patholab.heatmap` runs the Stage 3 model (frozen Phikon + logistic regression, trained only
+on PCam patches) over every tissue tile of a slide and draws the tumour probability over the
+thumbnail. Where CAMELYON16 provides the pathologists' outline, every tile also gets a true
+label (≥ 50% of the tile inside the outline) and the heatmap is scored against it, counted in
+tiles of ~93 µm. All four slides come from the CAMELYON16 test set, unseen in training.
+
+| Slide | Ground truth | Tissue tiles | Tumour, annotated | Tumour, predicted (P ≥ 0.5) | Tile AUC | Dice @ 0.5 | Dice @ 0.9 | False-alarm tiles @ 0.5 |
+|---|---|---|---|---|---|---|---|---|
+| test_001 | macrometastasis, Utrecht | 26,429 | 5.3 mm² | 8.8 mm² | 0.9995 | 0.75 | 0.94 | 401 (1.5%) |
+| test_051 | macrometastasis, Radboud | 12,416 | 3.9 mm² | 6.3 mm² | 0.994 | 0.73 | 0.67 | 294 (2.5%) |
+| test_065 | micrometastasis, Utrecht | 9,101 | 0.08 mm² | 1.1 mm² | 1.000 | 0.13 | 0.75 | 123 (1.4%) |
+| test_062 | no metastasis, Utrecht | 10,021 | — | 1.3 mm² | — | — | — | 146 (1.5%) |
+
+**Reading the table.** The model *ranks* tiles almost perfectly (tile AUC ≥ 0.99: tumour tiles
+nearly always score higher than normal ones), and it finds every annotated tumour, including
+the 9-tile micrometastasis. What hurts is the threshold. The probe was trained on PCam, where
+half of the patches are tumour; on these slides tumour is 0.1–4% of the tissue tiles, so even a
+1.5% false-alarm rate produces more false tiles than a micrometastasis has true ones (Dice
+0.13). A stricter threshold helps on some slides and hurts on others (test_051, from the other
+hospital, has lower-scoring tumour), so it is reported for several thresholds in
+`metrics.json` rather than tuned on these test slides. Turning a heatmap into one
+"metastasis yes / no" answer per slide is the subject of Stage 7.
+
+<img src="docs/figures/stage5_heatmap_test_001.jpg" alt="test_001: the pathologists' outline of two metastases, and the model's heatmap lighting up exactly inside them">
+
+<img src="docs/figures/stage5_heatmap_test_065.jpg" alt="test_065: a micrometastasis at the edge of a lymph node, found by the model together with scattered false alarms">
+
+```bash
+# needs the slides (scripts/download_camelyon16.py) and the fitted Stage 3 probe
+uv run python -m patholab.linear_probe --config configs/probe_phikon.yaml   # writes probe.joblib
+uv run python -m patholab.heatmap --config configs/heatmap_phikon.yaml      # ≈30 min on M1
+```
+
+Tile features are cached in `outputs/features/wsi/`, so re-running with another threshold or
+probe takes seconds. Per-slide results (`tiles.npz`, `overlay.png`) and `metrics.json` go to
+`outputs/heatmap_phikon/`.
 
 ## Viewer (early version)
 

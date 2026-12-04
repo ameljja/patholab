@@ -3,6 +3,7 @@
 import json
 
 import h5py
+import joblib
 import numpy as np
 import pytest
 import torch
@@ -74,6 +75,9 @@ def test_extract_and_probe(fake_pcam, tmp_path, monkeypatch):
     preds = load_predictions(run_dir, "test")
     assert len(preds["y_prob"]) == N_FAKE
     assert (run_dir / "confusion_matrix.png").exists()
+    saved_probe = joblib.load(linear_probe.probe_path(run_dir))
+    x_te, _, _ = features.load_features(features.features_path(cfg, "test"))
+    assert np.allclose(saved_probe.predict_proba(x_te)[:, 1], preds["y_prob"])
 
 
 def test_existing_features_are_skipped(fake_pcam, tmp_path, monkeypatch):

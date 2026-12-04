@@ -5,7 +5,8 @@ Usage (after patholab.features has been run with the same config):
 
 The regularisation strength C is chosen on the validation split; the test split
 is evaluated once with the chosen model. Outputs go to outputs/<run_name>/ in the
-same format as patholab.train, so the Streamlit viewer can show them too.
+same format as patholab.train, so the Streamlit viewer can show them too, plus the
+fitted model itself (probe.joblib), which the Stage 5 heatmap applies to slide tiles.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+import joblib
 import yaml
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline, make_pipeline
@@ -23,6 +25,10 @@ from sklearn.preprocessing import StandardScaler
 from patholab.evaluate import plot_confusion_matrix
 from patholab.features import features_path, load_features
 from patholab.metrics import compute_metrics, save_predictions
+
+
+def probe_path(run_dir: Path) -> Path:
+    return Path(run_dir) / "probe.joblib"
 
 
 def fit_probe(x, y, c: float, pcfg: dict[str, Any], seed: int) -> Pipeline:
@@ -60,6 +66,7 @@ def run(cfg: dict[str, Any], out_root: Path = Path("outputs")) -> dict[str, Any]
     metrics = {"run_name": cfg["run_name"], "best_C": best_c, "search": search, "test": test}
     (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2))
     save_predictions(out_dir, "test", idx_te, y_te, p_te)
+    joblib.dump(model, probe_path(out_dir))
     plot_confusion_matrix(
         test["confusion_matrix"], out_dir / "confusion_matrix.png", f"{cfg['run_name']} — test"
     )
