@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PathoLab — learning digital pathology with AI</title>
+<meta name="description" content="An educational project: from classifying tissue patches (PatchCamelyon) to tumour heatmaps on whole-slide images of sentinel lymph nodes (CAMELYON16).">
+<style>
+  :root {
+    --ink: #1f1a24;
+    --muted: #5f5868;
+    --line: #e4dfe8;
+    --bg: #fbfafc;
+    --card: #ffffff;
+    --haem: #4a2f6e;      /* haematoxylin: nuclei, purple-blue */
+    --eosin: #c2477f;     /* eosin: cytoplasm and stroma, pink */
+    --eosin-soft: #fbeef4;
+    --warn-bg: #fff6e5;
+    --warn-line: #e8b44c;
+    --max: 860px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #ece8f0;
+      --muted: #aaa2b4;
+      --line: #342d3c;
+      --bg: #16131a;
+      --card: #1e1a23;
+      --haem: #b9a2e0;
+      --eosin: #f08bb8;
+      --eosin-soft: #2a1d25;
+      --warn-bg: #2a2416;
+      --warn-line: #a17a2c;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font: 17px/1.65 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+  }
+  a { color: var(--haem); text-underline-offset: 2px; }
+  a:hover { color: var(--eosin); }
+  code {
+    font: 0.88em ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--eosin-soft);
+    padding: 0.1em 0.35em;
+    border-radius: 4px;
+  }
+  pre {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  pre code { background: none; padding: 0; }
+
+  header.hero {
+    background: linear-gradient(135deg, #4a2f6e 0%, #7a3f86 55%, #c2477f 100%);
+    color: #fff;
+    padding: 72px 20px 56px;
+  }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 20px; }
+  header.hero .wrap { padding: 0; }
+  .hero h1 { font-size: clamp(2.2rem, 6vw, 3.2rem); line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+  .hero p.lead { font-size: 1.2rem; max-width: 640px; margin: 0 0 24px; opacity: 0.95; }
+  .hero .links a {
+    display: inline-block;
+    color: #fff;
+    border: 1px solid rgba(255,255,255,0.6);
+    border-radius: 999px;
+    padding: 6px 16px;
+    margin: 0 8px 8px 0;
+    text-decoration: none;
+    font-size: 0.95rem;
+  }
+  .hero .links a:hover { background: rgba(255,255,255,0.15); }
+
+  nav.toc {
+    position: sticky; top: 0; z-index: 10;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--line);
+  }
+  nav.toc .wrap { display: flex; gap: 18px; overflow-x: auto; padding-top: 10px; padding-bottom: 10px; font-size: 0.92rem; white-space: nowrap; }
+  nav.toc a { color: var(--muted); text-decoration: none; }
+  nav.toc a:hover { color: var(--eosin); }
+
+  main section { padding: 48px 0 8px; }
+  h2 { font-size: 1.7rem; letter-spacing: -0.01em; margin: 0 0 16px; }
+  h3 { font-size: 1.2rem; margin: 32px 0 8px; }
+  .kicker { color: var(--eosin); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 4px; }
+
+  .warn {
+    background: var(--warn-bg);
+    border-left: 4px solid var(--warn-line);
+    padding: 14px 18px;
+    border-radius: 6px;
+    margin: 32px 0 0;
+  }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin: 24px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .stat b { display: block; font-size: 1.8rem; color: var(--haem); line-height: 1.2; }
+  .stat span { color: var(--muted); font-size: 0.9rem; }
+
+  figure { margin: 24px 0; }
+  figure img { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); background: #fff; display: block; }
+  figcaption { color: var(--muted); font-size: 0.9rem; margin-top: 8px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 600px) { .pair { grid-template-columns: 1fr; } }
+
+  .table-wrap { overflow-x: auto; margin: 16px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.best td { background: var(--eosin-soft); font-weight: 600; }
+
+  ol.stages { list-style: none; padding: 0; counter-reset: s -1; }
+  ol.stages li { counter-increment: s; position: relative; padding: 0 0 18px 52px; }
+  ol.stages li::before {
+    content: counter(s);
+    position: absolute; left: 0; top: 0;
+    width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #4a2f6e; color: #fff; font-weight: 700; font-size: 0.95rem;
+  }
+  ol.stages li.todo::before { background: var(--card); color: var(--muted); border: 2px dashed var(--line); }
+  ol.stages li b { display: block; }
+  ol.stages li span { color: var(--muted); }
+
+  .callout { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; margin: 20px 0; }
+  .callout p:first-child { margin-top: 0; }
+  .callout p:last-child { margin-bottom: 0; }
+
+  footer { border-top: 1px solid var(--line); margin-top: 56px; padding: 28px 0 48px; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <h1>PathoLab</h1>
+    <p class="lead">Finding breast-cancer metastases in lymph-node slides with deep learning, built by a
+      software engineer learning histology from scratch. It starts with small tissue patches and ends with
+      heatmaps over whole-slide images.</p>
+    <div class="links">
+      <a href="https://github.com/ameljja/patholab">Code on GitHub</a>
+      <a href="https://github.com/ameljja/patholab/blob/main/docs/glossary.md">Pathology glossary</a>
+      <a href="#results">Results</a>
+    </div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <div class="wrap">
+    <a href="#problem">The problem</a>
+    <a href="#stages">Stages</a>
+    <a href="#results">Patch results</a>
+    <a href="#wsi">Whole slides</a>
+    <a href="#heatmaps">Heatmaps</a>
+    <a href="#viewer">Viewer</a>
+    <a href="#learned">What I learned</a>
+    <a href="#run">Run it</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <div class="warn">
+    <strong>Not a medical device.</strong> PathoLab is a research and educational project. It has not been
+    clinically validated and must not be used for diagnosis or any clinical decision-making. It uses only
+    public, anonymised datasets.
+  </div>
+
+  <section id="problem">
+    <p class="kicker">Why</p>
+    <h2>The clinical question</h2>
+    <p>When a woman is operated on for breast cancer, the surgeon removes the <b>sentinel lymph node</b>,
+      the first node that lymph from the tumour drains into. If cancer has started to spread, this is where it
+      usually shows up first. A pathologist cuts the node into thin sections, stains them with
+      <b>H&amp;E</b> (haematoxylin colours cell nuclei purple, eosin colours cytoplasm and connective
+      tissue pink) and looks for tumour cells under the microscope.</p>
+    <p>A large metastasis is easy to see. A <b>micrometastasis</b> (0.2–2 mm) can hide among millions of
+      lymphocytes on a slide that, once scanned, is a single image of more than a gigapixel. The
+      <a href="https://camelyon16.grand-challenge.org/">CAMELYON16 challenge</a> asked whether an
+      algorithm could help with this search. PathoLab works through the same question one step at a time.</p>
+    <div class="stats">
+      <div class="stat"><b>0.981</b><span>test AUC on 32,768 PCam patches (frozen Phikon + logistic regression)</span></div>
+      <div class="stat"><b>≥ 0.99</b><span>tile-level AUC on whole slides never seen in training</span></div>
+      <div class="stat"><b>3 / 3</b><span>slides with metastasis where every annotated tumour was found, down to a 9-tile micrometastasis</span></div>
+      <div class="stat"><b>CPU-first</b><span>everything runs on a laptop; CUDA or Apple MPS used when present</span></div>
+    </div>
+  </section>
+
+  <section id="stages">
+    <p class="kicker">Roadmap</p>
+    <h2>Stages</h2>
+    <p>Every stage pairs a modelling step with the pathology behind it. New terms go into the
+      <a href="https://github.com/ameljja/patholab/blob/main/docs/glossary.md">glossary</a>.</p>
+    <ol class="stages">
+      <li><b>Project skeleton</b><span>uv, PyTorch, a PCam download script that checks MD5 checksums.</span></li>
+      <li><b>Exploring PatchCamelyon</b><span>327,680 patches of 96×96 px. What do tumour and normal lymph-node tissue look like?</span></li>
+      <li><b>CNN baseline</b><span>ResNet18 fine-tuned on 20k patches: test AUC 0.949.</span></li>
+      <li><b>Pathology foundation model</b><span>Frozen Phikon features plus a logistic regression: test AUC 0.981.</span></li>
+      <li><b>First whole-slide image</b><span>Resolution pyramid, tissue mask, lazy tiling, Macenko stain normalisation.</span></li>
+      <li><b>Tumour heatmaps</b><span>The patch model applied to every tissue tile of a slide and scored against pathologists' outlines.</span></li>
+      <li><b>Interactive viewer</b><span>Streamlit: click any tile of a heatmap and see it at 40x.</span></li>
+      <li class="todo"><b>Slide-level MIL (optional, on hold)</b><span>Turning a heatmap into a single answer per slide: metastasis yes or no.</span></li>
+    </ol>
+  </section>
+
+  <section id="results">
+    <p class="kicker">Stages 2–3</p>
+    <h2>Patch classification</h2>
+    <p>PCam asks a simple question about each 96×96 px patch: <em>is there tumour in its central
+      32×32 px?</em> All three models below saw the same class-balanced 20k training patches (same seed)
+      and were tested on the full test set of 32,768 patches. The threshold is 0.5.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Model</th><th class="num">AUC</th><th class="num">Accuracy</th><th class="num">F1</th><th class="num">Sensitivity</th><th class="num">Specificity</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>ResNet18, ImageNet weights, fine-tuned 5 epochs</td><td class="num">0.949</td><td class="num">0.869</td><td class="num">0.861</td><td class="num">0.810</td><td class="num">0.927</td></tr>
+          <tr><td>ResNet50, ImageNet weights, frozen + logistic regression</td><td class="num">0.908</td><td class="num">0.814</td><td class="num">0.796</td><td class="num">0.726</td><td class="num">0.901</td></tr>
+          <tr class="best"><td>Phikon (ViT-B, self-supervised on histology), frozen + logistic regression</td><td class="num">0.981</td><td class="num">0.925</td><td class="num">0.921</td><td class="num">0.873</td><td class="num">0.976</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <p><b>Takeaway.</b> A frozen backbone pretrained on <em>histology</em>, with only a logistic regression
+        on top, beats a CNN fine-tuned end to end (AUC 0.98 vs 0.95). A frozen backbone pretrained on
+        <em>natural photos</em> does clearly worse (0.91). With a small labelled set, what the backbone was
+        pretrained on matters more than training the whole network.</p>
+    </div>
+    <div class="pair">
+      <figure>
+        <img src="figures/stage2_resnet18_confusion.png" width="504" height="456" loading="lazy" alt="Confusion matrix of the ResNet18 baseline on the PCam test set">
+        <figcaption>ResNet18 fine-tuned (Stage 2).</figcaption>
+      </figure>
+      <figure>
+        <img src="figures/stage3_phikon_confusion.png" width="504" height="456" loading="lazy" alt="Confusion matrix of the Phikon linear probe on the PCam test set">
+        <figcaption>Phikon linear probe (Stage 3): fewer missed tumours and fewer false alarms.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="wsi">
+    <p class="kicker">Stage 4</p>
+    <h2>Reading a whole-slide image</h2>
+    <p>A CAMELYON16 slide is stored as a resolution pyramid, from a thumbnail up to about 0.23 µm per pixel
+      (the "40x" objective). It is far too large to load into memory, so <code>patholab.wsi</code> streams it:</p>
+    <ul>
+      <li><b>Physical resolution, not level numbers.</b> Code asks for a resolution in µm/px, so it works across scanners.</li>
+      <li><b>Tissue mask.</b> A threshold on HSV saturation of a 16 µm/px overview, computed in under a second.
+        The triangle method keeps pale tissue such as fat and stroma, which Otsu's method throws away.</li>
+      <li><b>Lazy tiling.</b> Tile coordinates come from the mask. Pixels are read one tile at a time, at the same
+        physical scale as PCam (96 px at ~0.97 µm/px).</li>
+      <li><b>Macenko stain normalisation.</b> Each hospital's H&amp;E has its own shade of purple and pink. The
+        colours are mapped onto one reference, estimated once per slide.</li>
+    </ul>
+    <figure>
+      <img src="figures/stage4_magnification.jpg" width="1790" height="472" loading="lazy" alt="The same metastasis at 0.6x, 2.5x, 10x and 40x, read from one slide file">
+      <figcaption>One metastasis at four magnifications, all read from the same file.</figcaption>
+    </figure>
+    <figure>
+      <img src="figures/stage4_tissue_threshold.jpg" width="1617" height="490" loading="lazy" alt="Saturation histogram of a slide with the Otsu and triangle thresholds, and the tissue each one keeps">
+      <figcaption>Tissue detection: the triangle threshold keeps the pale fat and stroma that Otsu drops.</figcaption>
+    </figure>
+    <figure>
+      <img src="figures/stage4_stain_normalisation.jpg" width="1590" height="852" loading="lazy" alt="Tiles from two hospitals before and after Macenko stain normalisation">
+      <figcaption>Tiles from two hospitals, before and after stain normalisation.</figcaption>
+    </figure>
+  </section>
+
+  <section id="heatmaps">
+    <p class="kicker">Stage 5</p>
+    <h2>Tumour heatmaps</h2>
+    <p>The Stage 3 model, trained only on PCam patches, scores every tissue tile of a slide. Where the
+      pathologists drew an outline, each tile also gets a true label, so the heatmap can be measured. All four
+      slides come from the CAMELYON16 test set and were never seen in training.</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Slide</th><th>Ground truth</th><th class="num">Tissue tiles</th><th class="num">Tumour, annotated</th><th class="num">Tumour, predicted</th><th class="num">Tile AUC</th><th class="num">Dice @ 0.5</th><th class="num">Dice @ 0.9</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>test_001</td><td>macrometastasis</td><td class="num">26,429</td><td class="num">5.3 mm²</td><td class="num">8.8 mm²</td><td class="num">0.9995</td><td class="num">0.75</td><td class="num">0.94</td></tr>
+          <tr><td>test_051</td><td>macrometastasis</td><td class="num">12,416</td><td class="num">3.9 mm²</td><td class="num">6.3 mm²</td><td class="num">0.994</td><td class="num">0.73</td><td class="num">0.67</td></tr>
+          <tr><td>test_065</td><td>micrometastasis</td><td class="num">9,101</td><td class="num">0.08 mm²</td><td class="num">1.1 mm²</td><td class="num">1.000</td><td class="num">0.13</td><td class="num">0.75</td></tr>
+          <tr><td>test_062</td><td>no metastasis</td><td class="num">10,021</td><td class="num">—</td><td class="num">1.3 mm²</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <figure>
+      <img src="figures/stage5_heatmap_test_001.jpg" width="1440" height="869" loading="lazy" alt="test_001: the pathologists' outline of two metastases next to the model's heatmap, which lights up inside them">
+      <figcaption>test_001: pathologists' outline (left) and the model's heatmap (right).</figcaption>
+    </figure>
+    <figure>
+      <img src="figures/stage5_heatmap_test_065.jpg" width="1440" height="617" loading="lazy" alt="test_065: a micrometastasis at the edge of a lymph node, found by the model together with scattered false alarms">
+      <figcaption>test_065: a micrometastasis at the edge of the node is found, along with scattered false alarms.</figcaption>
+    </figure>
+    <div class="callout">
+      <p><b>Ranking is easy, the threshold is hard.</b> Tumour tiles almost always score higher than normal
+        ones (tile AUC ≥ 0.99). But the model was trained on PCam, where half the patches are tumour, and on
+        a real slide tumour is only 0.1–4% of the tissue. A 1.5% false-alarm rate then produces more false
+        tiles than a micrometastasis has true ones. The threshold is reported at several values rather than
+        tuned on these test slides.</p>
+    </div>
+  </section>
+
+  <section id="viewer">
+    <p class="kicker">Stage 6</p>
+    <h2>Interactive viewer</h2>
+    <p>A Streamlit app that reads only precomputed results. Pick a slide, move the decision threshold and watch
+      Dice and false alarms update, toggle the pathologists' outline, then click any tile. It is read from the
+      slide twice: with its ~0.65 mm neighbourhood, and at the scanner's full resolution.</p>
+    <figure>
+      <img src="figures/stage6_viewer.gif" width="840" height="376" loading="lazy" alt="Clicking a tile inside a metastasis and then a false alarm in fat tissue, each shown with its neighbourhood and at 40x">
+      <figcaption>A click inside a metastasis, then on a false alarm in fat tissue.</figcaption>
+    </figure>
+    <figure>
+      <img src="figures/viewer.jpg" width="1680" height="1158" loading="lazy" alt="PCam page of the viewer: metrics, confusion matrix and a gallery of test patches">
+      <figcaption>PCam page: metrics with an adjustable threshold and a gallery of missed tumours and false alarms.</figcaption>
+    </figure>
+  </section>
+
+  <section id="learned">
+    <p class="kicker">Notes</p>
+    <h2>What I learned</h2>
+    <ul>
+      <li><b>Pretraining domain beats fine-tuning</b> when labels are scarce: self-supervised histology features
+        need only a linear layer.</li>
+      <li><b>Think in micrometres, not pixels.</b> Magnification, tile size and tumour size all have physical
+        units. Measuring in µm keeps the code honest across scanners.</li>
+      <li><b>Class balance changes everything.</b> A balanced training set and a slide that is 99% normal tissue
+        call for different thresholds, and a single "accuracy" hides it.</li>
+      <li><b>Stain varies by hospital.</b> The same tissue looks different depending on where it was stained and
+        scanned, and a model can notice that.</li>
+      <li><b>A gigapixel image is a stream.</b> Tissue mask first, then read tiles one at a time. The whole slide
+        never sits in RAM.</li>
+    </ul>
+    <p>The <a href="https://github.com/ameljja/patholab/blob/main/docs/glossary.md">glossary</a> collects the
+      pathology behind each stage: sentinel nodes, H&amp;E, metastasis sizes, magnification and more.</p>
+  </section>
+
+  <section id="run">
+    <p class="kicker">Reproduce</p>
+    <h2>Run it yourself</h2>
+    <p>Python 3.11+ and <a href="https://docs.astral.sh/uv/">uv</a>. Runs on CPU and uses CUDA or Apple MPS automatically.</p>
+<pre><code>git clone https://github.com/ameljja/patholab.git &amp;&amp; cd patholab
+uv sync
+uv run python scripts/download_pcam.py --splits valid test   # ~1.6 GB
+uv run python -m patholab.train --config configs/resnet18_pcam.yaml
+uv run streamlit run app/streamlit_app.py</code></pre>
+    <p>The full set of commands for each stage, including CAMELYON16 slides and heatmaps, is in the
+      <a href="https://github.com/ameljja/patholab#readme">README</a>.</p>
+    <h3>Stack</h3>
+    <p>PyTorch, timm, scikit-learn, OpenSlide, h5py, OpenCV, Streamlit; pytest and ruff.</p>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><b>Data.</b> <a href="https://github.com/basveeling/pcam">PatchCamelyon</a> (Veeling et al., MICCAI 2018) and
+      <a href="https://camelyon16.grand-challenge.org/">CAMELYON16</a> (Ehteshami Bejnordi et al., JAMA 2017), both CC0.
+      Model weights: <a href="https://huggingface.co/owkin/phikon">Owkin Phikon</a>, non-commercial license, used for research
+      and education only.</p>
+    <p>Code under the <a href="https://github.com/ameljja/patholab/blob/main/LICENSE">MIT License</a>.
+      Not a medical device and not for clinical use.</p>
+  </div>
+</footer>
+
+</body>
+</html>

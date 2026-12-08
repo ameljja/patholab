@@ -4,6 +4,8 @@ Educational digital-pathology project: from classifying small tissue patches
 (**PatchCamelyon**) to analysing whole-slide images (**CAMELYON16**) with a heatmap
 of the probability of breast-cancer metastasis in a sentinel lymph node.
 
+**Project page:** <https://ameljja.github.io/patholab/>
+
 **Why this project.** I'm a software engineer learning histology and pathology.
 PathoLab is how I learn the domain hands-on: each stage pairs a modelling step with
 the pathology behind it, and [docs/glossary.md](docs/glossary.md) collects what I've
