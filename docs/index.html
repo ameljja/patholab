@@ -92,6 +92,7 @@
   nav.toc a:hover { color: var(--eosin); }
 
   main section { padding: 48px 0 8px; }
+  main section[id] { scroll-margin-top: 48px; }
   h2 { font-size: 1.7rem; letter-spacing: -0.01em; margin: 0 0 16px; }
   h3 { font-size: 1.2rem; margin: 32px 0 8px; }
   .kicker { color: var(--eosin); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 4px; }
@@ -140,11 +141,77 @@
   .callout p:last-child { margin-bottom: 0; }
 
   footer { border-top: 1px solid var(--line); margin-top: 56px; padding: 28px 0 48px; color: var(--muted); font-size: 0.9rem; }
+
+  /* ---------- motion & extras ---------- */
+  header.hero { position: relative; overflow: hidden; }
+  header.hero canvas.cells { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.55; }
+  header.hero .wrap { position: relative; z-index: 1; }
+  .hero h1, .hero p.lead, .hero .links { animation: rise 0.9s cubic-bezier(.2,.7,.2,1) both; }
+  .hero p.lead { animation-delay: 0.12s; }
+  .hero .links { animation-delay: 0.24s; }
+  .hero .links a { transition: transform 0.2s, background 0.2s; }
+  .hero .links a:hover { transform: translateY(-2px); }
+  @keyframes rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+
+  .progress { position: fixed; top: 0; left: 0; height: 3px; width: 100%; z-index: 20;
+    background: linear-gradient(90deg, #4a2f6e, #c2477f); transform-origin: 0 50%; transform: scaleX(0); }
+
+  nav.toc a { position: relative; transition: color 0.2s; }
+  nav.toc a::after { content: ""; position: absolute; left: 0; right: 0; bottom: -10px; height: 2px;
+    background: var(--eosin); transform: scaleX(0); transition: transform 0.25s; }
+  nav.toc a.active { color: var(--ink); }
+  nav.toc a.active::after { transform: scaleX(1); }
+
+  .js .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(.2,.7,.2,1); }
+  .js .reveal.in { opacity: 1; transform: none; }
+
+  .stat { transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s; }
+  .stat:hover { transform: translateY(-3px); border-color: var(--eosin); box-shadow: 0 8px 24px rgba(74,47,110,0.15); }
+
+  ol.stages { position: relative; }
+  ol.stages::before { content: ""; position: absolute; left: 16px; top: 8px; bottom: 30px; width: 2px;
+    background: linear-gradient(var(--haem), var(--eosin)); opacity: 0.35; }
+  ol.stages li::before { z-index: 1; transition: transform 0.3s; }
+  ol.stages li:hover::before { transform: scale(1.12); }
+
+  .bars { margin: 8px 0 24px; }
+  .bar { display: grid; grid-template-columns: 210px 1fr 52px; align-items: center; gap: 12px; margin: 8px 0; font-size: 0.9rem; }
+  .bar .track { height: 14px; background: var(--eosin-soft); border-radius: 7px; overflow: hidden; }
+  .bar .fill { height: 100%; width: 0; border-radius: 7px; background: linear-gradient(90deg, #7a3f86, #4a2f6e);
+    transition: width 1.4s cubic-bezier(.2,.7,.2,1); }
+  .bar.best .fill { background: linear-gradient(90deg, #c2477f, #e07aa8); }
+  .bar .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+  .bars .axis { display: grid; grid-template-columns: 210px 1fr 52px; gap: 12px; color: var(--muted); font-size: 0.8rem; }
+  .bars .axis div:nth-child(2) { display: flex; justify-content: space-between; }
+  @media (max-width: 600px) { .bar, .bars .axis { grid-template-columns: 110px 1fr 44px; } }
+
+  figure img { cursor: zoom-in; transition: transform 0.3s, box-shadow 0.3s; }
+  figure img:hover { transform: scale(1.01); box-shadow: 0 10px 30px rgba(31,26,36,0.18); }
+  .lightbox { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px;
+    background: rgba(15,10,20,0.88); opacity: 0; pointer-events: none; transition: opacity 0.25s; cursor: zoom-out; }
+  .lightbox.open { opacity: 1; pointer-events: auto; }
+  .lightbox img { max-width: 100%; max-height: 88vh; border-radius: 8px; background: #fff;
+    transform: scale(0.96); transition: transform 0.25s; }
+  .lightbox.open img { transform: none; }
+  .lightbox p { color: #ddd; font-size: 0.9rem; margin: 10px 0 0; text-align: center; }
+
+  .top { position: fixed; right: 20px; bottom: 20px; width: 44px; height: 44px; border-radius: 50%; border: 0;
+    background: linear-gradient(135deg, #4a2f6e, #c2477f); color: #fff; font-size: 20px; cursor: pointer;
+    box-shadow: 0 6px 18px rgba(74,47,110,0.35); opacity: 0; transform: translateY(12px); pointer-events: none;
+    transition: opacity 0.3s, transform 0.3s; z-index: 15; }
+  .top.show { opacity: 1; transform: none; pointer-events: auto; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+    html { scroll-behavior: auto; }
+  }
 </style>
 </head>
 <body>
+<div class="progress" aria-hidden="true"></div>
 
 <header class="hero">
+  <canvas class="cells" aria-hidden="true"></canvas>
   <div class="wrap">
     <h1>PathoLab</h1>
     <p class="lead">Finding breast-cancer metastases in lymph-node slides with deep learning, built by a
@@ -192,9 +259,9 @@
       <a href="https://camelyon16.grand-challenge.org/">CAMELYON16 challenge</a> asked whether an
       algorithm could help with this search. PathoLab works through the same question one step at a time.</p>
     <div class="stats">
-      <div class="stat"><b>0.981</b><span>test AUC on 32,768 PCam patches (frozen Phikon + logistic regression)</span></div>
-      <div class="stat"><b>≥ 0.99</b><span>tile-level AUC on whole slides never seen in training</span></div>
-      <div class="stat"><b>3 / 3</b><span>slides with metastasis where every annotated tumour was found, down to a 9-tile micrometastasis</span></div>
+      <div class="stat"><b data-to="0.981" data-dec="3">0.981</b><span>test AUC on 32,768 PCam patches (frozen Phikon + logistic regression)</span></div>
+      <div class="stat"><b data-to="0.99" data-dec="2" data-pre="≥ ">≥ 0.99</b><span>tile-level AUC on whole slides never seen in training</span></div>
+      <div class="stat"><b data-to="3" data-dec="0" data-post=" / 3">3 / 3</b><span>slides with metastasis where every annotated tumour was found, down to a 9-tile micrometastasis</span></div>
       <div class="stat"><b>CPU-first</b><span>everything runs on a laptop; CUDA or Apple MPS used when present</span></div>
     </div>
   </section>
@@ -233,6 +300,12 @@
           <tr class="best"><td>Phikon (ViT-B, self-supervised on histology), frozen + logistic regression</td><td class="num">0.981</td><td class="num">0.925</td><td class="num">0.921</td><td class="num">0.873</td><td class="num">0.976</td></tr>
         </tbody>
       </table>
+    </div>
+    <div class="bars" aria-label="Test AUC, on a scale from 0.5 (chance) to 1.0 (perfect)">
+      <div class="bar"><span>ResNet50 frozen (ImageNet)</span><div class="track"><div class="fill" data-auc="0.908"></div></div><span class="v">0.908</span></div>
+      <div class="bar"><span>ResNet18 fine-tuned (ImageNet)</span><div class="track"><div class="fill" data-auc="0.949"></div></div><span class="v">0.949</span></div>
+      <div class="bar best"><span>Phikon frozen (histology)</span><div class="track"><div class="fill" data-auc="0.981"></div></div><span class="v">0.981</span></div>
+      <div class="axis"><div></div><div><span>0.5 chance</span><span>0.75</span><span>1.0 perfect</span></div><div></div></div>
     </div>
     <div class="callout">
       <p><b>Takeaway.</b> A frozen backbone pretrained on <em>histology</em>, with only a logistic regression
@@ -378,6 +451,123 @@ uv run streamlit run app/streamlit_app.py</code></pre>
       Not a medical device and not for clinical use.</p>
   </div>
 </footer>
+
+<button class="top" type="button" aria-label="Back to top">↑</button>
+<div class="lightbox" role="dialog" aria-modal="true" aria-label="Enlarged figure"><figure><img alt=""><p></p></figure></div>
+
+<script>
+(() => {
+  const root = document.documentElement;
+  root.classList.add("js");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* Hero background: drifting "cells" in H&E colours (purple nuclei, pink stroma). */
+  const canvas = document.querySelector("canvas.cells");
+  const ctx = canvas.getContext("2d");
+  let cells = [], w = 0, h = 0, running = true;
+  function resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    w = canvas.clientWidth; h = canvas.clientHeight;
+    canvas.width = w * dpr; canvas.height = h * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const n = Math.round((w * h) / 9000);
+    cells = Array.from({ length: n }, () => {
+      const nucleus = Math.random() < 0.65;
+      return {
+        x: Math.random() * w, y: Math.random() * h,
+        r: nucleus ? 3 + Math.random() * 7 : 12 + Math.random() * 26,
+        a: Math.random() * Math.PI, e: 0.6 + Math.random() * 0.4,
+        vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25, va: (Math.random() - 0.5) * 0.004,
+        c: nucleus ? "rgba(40,20,80," + (0.35 + Math.random() * 0.35) + ")" : "rgba(255,170,210," + (0.12 + Math.random() * 0.15) + ")",
+      };
+    });
+  }
+  function draw() {
+    ctx.clearRect(0, 0, w, h);
+    for (const c of cells) {
+      ctx.beginPath();
+      ctx.ellipse(c.x, c.y, c.r, c.r * c.e, c.a, 0, Math.PI * 2);
+      ctx.fillStyle = c.c;
+      ctx.fill();
+    }
+  }
+  function step() {
+    if (!running) return;
+    for (const c of cells) {
+      c.x += c.vx; c.y += c.vy; c.a += c.va;
+      if (c.x < -40) c.x = w + 40; if (c.x > w + 40) c.x = -40;
+      if (c.y < -40) c.y = h + 40; if (c.y > h + 40) c.y = -40;
+    }
+    draw();
+    requestAnimationFrame(step);
+  }
+  resize(); draw();
+  addEventListener("resize", () => { resize(); draw(); });
+  if (!reduce) {
+    new IntersectionObserver(([e]) => {
+      const was = running; running = e.isIntersecting;
+      if (running && !was) requestAnimationFrame(step);
+    }).observe(canvas);
+    requestAnimationFrame(step);
+  }
+
+  /* Reading progress, back-to-top, active section in the nav. */
+  const bar = document.querySelector(".progress");
+  const top = document.querySelector(".top");
+  const links = [...document.querySelectorAll("nav.toc a")];
+  const sections = links.map(a => document.querySelector(a.getAttribute("href")));
+  function onScroll() {
+    const max = root.scrollHeight - innerHeight;
+    bar.style.transform = "scaleX(" + (max > 0 ? scrollY / max : 0) + ")";
+    top.classList.toggle("show", scrollY > innerHeight);
+    let current = -1;
+    sections.forEach((s, i) => { if (s.getBoundingClientRect().top < innerHeight * 0.35) current = i; });
+    links.forEach((a, i) => a.classList.toggle("active", i === current));
+  }
+  addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+  top.addEventListener("click", () => scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" }));
+
+  /* Reveal on scroll, count-up numbers, AUC bars. */
+  const targets = document.querySelectorAll("main section > *, ol.stages li");
+  targets.forEach(el => el.classList.add("reveal"));
+  function countUp(el) {
+    const to = +el.dataset.to, dec = +el.dataset.dec, pre = el.dataset.pre || "", post = el.dataset.post || "";
+    if (reduce) return;
+    const start = performance.now(), dur = 1400;
+    (function tick(t) {
+      const k = Math.min((t - start) / dur, 1), eased = 1 - Math.pow(1 - k, 3);
+      el.textContent = pre + (to * eased).toFixed(dec) + post;
+      if (k < 1) requestAnimationFrame(tick);
+    })(start);
+  }
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const el = e.target;
+      el.classList.add("in");
+      el.querySelectorAll("[data-to]").forEach(countUp);
+      el.querySelectorAll(".fill[data-auc]").forEach(f => {
+        f.style.width = ((+f.dataset.auc - 0.5) / 0.5 * 100) + "%";
+      });
+      io.unobserve(el);
+    }
+  }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  targets.forEach(el => io.observe(el));
+  document.querySelectorAll("ol.stages li").forEach((li, i) => li.style.transitionDelay = (i * 70) + "ms");
+
+  /* Lightbox for figures. */
+  const lb = document.querySelector(".lightbox"), lbImg = lb.querySelector("img"), lbCap = lb.querySelector("p");
+  document.querySelectorAll("main figure img").forEach(img => img.addEventListener("click", () => {
+    lbImg.src = img.src; lbImg.alt = img.alt;
+    lbCap.textContent = img.closest("figure").querySelector("figcaption")?.textContent || "";
+    lb.classList.add("open");
+  }));
+  const close = () => lb.classList.remove("open");
+  lb.addEventListener("click", close);
+  addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+})();
+</script>
 
 </body>
 </html>
